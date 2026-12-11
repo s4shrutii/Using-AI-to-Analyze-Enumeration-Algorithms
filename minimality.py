@@ -1,70 +1,55 @@
+import networkx as nx
 from graph_reader import read_graph
 from cds_checker import is_cds
-from itertools import combinations
 
-def is_minimal_cds(G, S):
 
-    # First, check whether S is a CDS
+def is_minimal_cds(G, S, assume_cds=False):
+
     S = set(S)
 
-    if not is_cds(G, S):
+    # Check CDS only when it has not already been verified
+    if not assume_cds and not is_cds(G, S):
         return False
 
-    vertices = list(S)
+    # Find articulation points in the selected subgraph
+    subgraph = G.subgraph(S)
+    articulation = set(nx.articulation_points(subgraph))
 
-    # Generate all proper subsets of S
-    for size in range(len(vertices)):
+    # Find selected vertices with at least one private neighbour
+    private_owners = set()
 
-        for subset in combinations(vertices, size):
+    for vertex in G.nodes():
 
-            smaller_set = set(subset)
+        # Selected vertices that dominate this vertex
+        dominators = set(G.neighbors(vertex)) & S
 
-            # Check whether the smaller subset is also a CDS
-            if is_cds(G, smaller_set):
-                return False
+        if vertex in S:
+            dominators.add(vertex)
 
-    # No proper subset is a CDS
+        # Exactly one selected vertex dominates this vertex
+        if len(dominators) == 1:
+            private_owners.update(dominators)
+
+    # Every selected vertex must be essential
+    for vertex in S:
+
+        if vertex not in articulation and vertex not in private_owners:
+            return False
+
     return True
 
 
-# Read the graph
-G = read_graph("data/cycle6.txt")
+if __name__ == "__main__":
 
+    G = read_graph("data/g33.txt")
 
-# Test example 1
-S1 = {1, 2, 3, 4}
+    S1 = {1, 2, 3, 4}
+    S2 = {1, 2, 3, 4, 5}
 
-print("S1:", S1)
-print("Is minimal CDS:", is_minimal_cds(G, S1))
+    print("S1:", S1)
+    print("Is minimal CDS:", is_minimal_cds(G, S1))
 
+    print()
 
-print()
-
-
-# Test example 2
-S2 = {1, 2, 3, 4, 5}
-
-print("S2:", S2)
-print("Is minimal CDS:", is_minimal_cds(G, S2))
-
-
-
-# # Check whether S is a minimal connected dominating set(This checks only single-vertex removals.)
-# def is_minimal_cds(G, S):
-
-#     # First, S must be a CDS
-#     if not is_cds(G, S):
-#         return False
-
-#     # Try removing each selected vertex
-#     for vertex in S:
-
-#         smaller_set = set(S) - {vertex}
-
-#         # If the smaller set is still a CDS,
-#         # then S is not minimal
-#         if is_cds(G, smaller_set):
-#             return False
-
-#     # No vertex can be removed while keeping a CDS
-#     return True
+    print("S2:", S2)
+    print("Is minimal CDS:", is_minimal_cds(G, S2))
